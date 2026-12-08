@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 运行产物（可由 code/ 重新生成，不入库）
+output/
+!output/.gitkeep
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

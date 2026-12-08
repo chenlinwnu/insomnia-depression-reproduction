@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "若使用本包的代码或模拟数据，请引用以下条目。"
+title: "失眠的抑郁信号：跨量表验证与机器学习提取——复现包"
+abstract: >-
+  本研究利用某高校 2020—2026 年新生心理健康普查的 54,690 份有效记录，
+  构建五套条目来源与计分逻辑相互独立的测量体系（SCL-90 同源三套、
+  UPI→SDS 与 UPI→BDI-II 跨源两套），检验失眠作为抑郁风险信号的稳健性。
+  本包含全部分析代码与脱敏模拟数据，可复现论文的样本流失链、统计结果与机器学习结论。
+authors:
+  - family-names: "陈"
+    given-names: "莉"
+    affiliation: "西北师范大学心理学院，甘肃省行为与心理健康重点实验室"
+version: "1.0.0"
+date-released: "2026-12-08"
+license: MIT
+keywords:
+  - 失眠
+  - 抑郁
+  - 共同方法偏差
+  - 跨量表验证
+  - 机器学习
+  - SHAP
+references:
+  - type: software
+    title: "失眠的抑郁信号：跨量表验证与机器学习提取"
+    authors:
+      - family-names: "陈"
+        given-names: "莉"
+    year: 2026
+    notes: "论文投稿中"
