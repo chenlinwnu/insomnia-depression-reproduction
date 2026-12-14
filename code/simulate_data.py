@@ -15,8 +15,9 @@ simulate_data.py — 生成与原始库字段结构一致的**模拟数据**
     upi_2022.xlsx  sds_2022.xlsx           跨源一（旧版导出格式，带前导行）
     upi_2024..26.xlsx cri_2024..26.xlsx    跨源二（新版导出格式）
 
-隐私：学号/帐号/用户Id 均为按规则生成的假编号；姓名、手机号、身份证号、
-家庭住址、出生日期、真实校名与院系名一律不生成。详见 docs/DATA_DICTIONARY.md。
+隐私：不生成姓名、手机号、身份证号、家庭住址、出生日期、真实校名与院系名；
+不给任何行标注学号或登录账号，全部记录只带一个随机「受试编号」（前缀+十六进制），
+仅用于去重与跨表匹配，不含个人信息语义。详见 docs/DATA_DICTIONARY.md。
 """
 import argparse
 import os
@@ -138,14 +139,23 @@ def write_xlsx(df, path, startrow=0, preamble=None):
     writer.close()
 
 
-def fake_id(rng, n, prefix='S', width=8):
-    """生成互不相同的假编号（仅用于去重与匹配）。"""
+def fake_id(rng, n, prefix='P', width=9):
+    """生成不含个人信息语义的受试编号：前缀 + 大写十六进制。
+
+    刻意不用纯数字、也不用年份前缀，避免与学号/账号的形态相似（此前
+    用「2024+6位数字」生成，视觉上与真实学号难以区分，被数据银行判为
+    疑似个人信息）。编号仅用于同一文件内去重与两份量表之间的匹配，
+    由随机数生成，无法回溯到任何真实个人。
+    """
     if n <= 0:
         return []
-    span = 10 ** width - n - 10
-    base = int(rng.integers(1, max(2, span)))
-    vals = base + rng.permutation(n)
-    return [f'{prefix}{v:0{width}d}' for v in vals]
+    seen, out = set(), []
+    while len(out) < n:
+        s = f'{prefix}{int(rng.integers(0, 16 ** width)):0{width}X}'
+        if s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
 
 
 def dur_text(sec):
@@ -240,9 +250,7 @@ def scl_frame(rng, X, years_col, grade_col):
     df['标准差'] = X.std(axis=1).round(3)
     for name, items in SCL_FACTORS.items():
         df[name] = X[:, [i - 1 for i in items]].mean(axis=1).round(3)
-    df['测评记录I3'] = fake_id(rng, n, 'R', 7)
-    df['用户I3'] = fake_id(rng, n, 'U', 7)
-    df['帐号'] = fake_id(rng, n, 'A', 9)
+    df['受试编号'] = fake_id(rng, n, 'P', 9)
     df['性别'] = np.where(rng.random(n) < 0.696, '女', '男')
     df['学历'] = '大学本科'
     df['测评时间'] = dates(rng, 2020, n)
@@ -329,7 +337,7 @@ def gen_scl(rng, scale, out_dir):
     allx.insert(0, '序号', np.arange(1, len(allx) + 1))
     cols = (['序号'] + [f'Q{i}' for i in range(1, 91)] +
             ['总分', '标准差'] + list(SCL_FACTORS) +
-            ['测评记录I3', '用户I3', '帐号', '性别', '学历',
+            ['受试编号', '性别', '学历',
              '测评时间', '测评时长（秒）', '学院', '年级'])
     write_xlsx(allx[cols], os.path.join(out_dir, 'scl90.xlsx'))
     print(f'[SCL-90] 写出 {len(allx):,} 条（其中有效 {len(clean):,} 条）')
@@ -422,13 +430,13 @@ def gen_2022(rng, scale, out_dir):
                                             p=[0.10, 0.72, 0.13, 0.05])
                         for i in range(1, 65)})
     upi.loc[:n_match - 1, 'Q16'] = np.where(sleep == 1, 'A', 'B')
-    # 第 n_match 行是同年度重复作答：与第 0 行同帐号、选项相同、时长更短，
+    # 第 n_match 行是同年度重复作答：与第 0 行同受试编号、选项相同、时长更短，
     # 使「匹配 7854 条 → 去重 7853 条」这一级与真实库一致
     upi.loc[n_match, 'Q16'] = upi.loc[0, 'Q16']
     upi['Q16'] = upi['Q16'].fillna('B')
 
     # 被试编号从同一个池里切分，保证「仅 SDS 有的被试」不会撞上「仅 UPI 有的被试」
-    pool = fake_id(rng, n_s + (n_u - n_match - 1), 'B', 9)
+    pool = fake_id(rng, n_s + (n_u - n_match - 1), 'P', 9)
     ids_s = pool[:n_s]
     ids_u = list(ids_s[:n_match]) + [ids_s[0]] + list(pool[n_s:])
 
@@ -444,7 +452,7 @@ def gen_2022(rng, scale, out_dir):
         dur[n_fresh:] = rng.integers(dmin, dmax, n_non)
         out = pd.DataFrame({
             '序号': np.arange(1, n_total + 1),
-            '帐号': list(id_list) + [''] * (n_total - len(id_list)),
+            '受试编号': list(id_list) + [''] * (n_total - len(id_list)),
             '性别': np.where(rng.random(n_total) < 0.68, '女', '男'),
             '民族': '汉族',
             '学历': '大学本科',
@@ -464,7 +472,7 @@ def gen_2022(rng, scale, out_dir):
 
     for df, name, items in ((upi_df, 'upi_2022.xlsx', [f'Q{i}' for i in range(1, 65)]),
                             (sds_df, 'sds_2022.xlsx', [f'Q{i}' for i in range(1, 21)])):
-        meta = ['序号', '帐号', '性别', '民族', '学历', '测评时间', '测评时长（秒）',
+        meta = ['序号', '受试编号', '性别', '民族', '学历', '测评时间', '测评时长（秒）',
                 '入学年份', '学院']
         full = df[meta + items].copy()
         full.columns = meta + list(range(1, len(items) + 1))
@@ -501,7 +509,7 @@ def gen_bdi_year(rng, year, scale, out_dir):
     upi.loc[:n_match - 1, 'Q16'] = np.where(sleep == 1, 'A', 'B')
     upi['Q16'] = upi['Q16'].fillna('B')
 
-    pool = fake_id(rng, n_c + (n_u - n_match), str(year), 6)
+    pool = fake_id(rng, n_c + (n_u - n_match), 'P', 9)
     ids_c = pool[:n_c]
     ids_u = list(ids_c[:n_match]) + list(pool[n_c:])
 
@@ -514,7 +522,7 @@ def gen_bdi_year(rng, year, scale, out_dir):
         dur[n_fresh:] = rng.integers(dmin, dmax, n_non)
         out = pd.DataFrame({
             '序号': np.arange(1, n_total + 1),
-            '学号': list(id_list) + [''] * (n_total - len(id_list)),
+            '受试编号': list(id_list) + [''] * (n_total - len(id_list)),
             '性别': np.where(rng.random(n_total) < 0.68, '女', '男'),
             '入学年份': year,
             '组织机构1': '某大学',

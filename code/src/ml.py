@@ -68,7 +68,7 @@ def main():
     print(f'train={len(trn)}  valid={len(va)}  test={len(te)}  阳性率 train={trn.dep_pos.mean():.3f} test={te.dep_pos.mean():.3f}')
 
     perf, preds, models = [], {}, {}
-    for name, cols in MODELS.items():
+    for i, (name, cols) in enumerate(MODELS.items()):
         clf = fit_xgb(trn[cols], trn['dep_pos'], va[cols], va['dep_pos'])
         p_va = clf.predict_proba(va[cols])[:, 1]
         p_te = clf.predict_proba(te[cols])[:, 1]
@@ -76,7 +76,7 @@ def main():
         preds[name] = (p_te, p_va)
         y = te['dep_pos'].values
         auc = roc_auc_score(y, p_te)
-        lo, hi = boot_auc_ci(y, p_te, B=500)
+        lo, hi = boot_auc_ci(y, p_te, B=500, seed=SEED + i)
         # 阈值在验证集按约登指数确定，再原样用于测试集（避免测试集泄漏）
         fpr_v, tpr_v, thr_v = roc_curve(va['dep_pos'], p_va)
         j = np.argmax(tpr_v - fpr_v)

@@ -11,6 +11,22 @@ from .config import (RAW, CACHE, TAB, SCL_DEP13, SCL_DEP_PURE, SCL_ANX10, SCL_SL
 
 FLOW = []      # 样本流失记录
 
+# 编号列：原始库分来源命名为 用户I3 / 帐号 / 学号；公开包脱敏后统一为「受试编号」。
+# 本函数只做列名解析，不改变任何清洗顺序，故同一份代码可跑原始库与公开包。
+ID_ALIASES = {
+    'scl': ('用户I3', '受试编号'),
+    'old': ('帐号', '受试编号'),
+    'bdi': ('学号', '受试编号'),
+}
+
+
+def _key(df, kind):
+    for c in ID_ALIASES[kind]:
+        if c in df.columns:
+            return c
+    raise KeyError(f'未找到 {kind} 编号列（候选 {ID_ALIASES[kind]}）；'
+                   f'实际前几列：{list(df.columns)[:10]}')
+
 
 def _log(step, n, note=''):
     FLOW.append({'步骤': step, '剩余样本量': int(n), '说明': note})
@@ -61,7 +77,8 @@ def build_scl():
     d = d.dropna(subset=qcols)
     _log('90 题全部作答', len(d))
 
-    d = _dedup(d, '用户I3')
+    kid = _key(d, 'scl')
+    d = _dedup(d, kid)
     _log('同年度重复作答去重（保留最完整 1 条）', len(d))
 
     d['dep_pure'] = d[[f'Q{i}' for i in SCL_DEP_PURE]].mean(axis=1)
@@ -74,7 +91,7 @@ def build_scl():
     d['sleep_bin'] = (d['sleep_idx'] > 0).astype(int)          # 任一睡眠条目 >0
     d['anx_pos'] = (d['anx'] >= 1).astype(int)
     d['year'] = d['yr']
-    d['id'] = d['用户I3'].astype(str)
+    d['id'] = d[kid].astype(str)
     d['sex'] = d['性别'].map({'男': 0, '女': 1})
     d['sex_raw'] = d['性别']
     d['college'] = d['学院']
@@ -148,11 +165,13 @@ def build_2022():
     s = s.dropna(subset=['sds_raw'])
     _log('2022 SDS 计分可用', len(s))
 
-    m = u.merge(s[['帐号', 'sds_raw', 'sds_std', 'sds_raw_pure', 'sds_std_pure']],
-                on='帐号', how='inner')
-    _log('2022 UPI∩SDS 按帐号匹配', len(m))
+    ku, ks = _key(u, 'old'), _key(s, 'old')
+    m = u.merge(s[[ks, 'sds_raw', 'sds_std', 'sds_raw_pure', 'sds_std_pure']]
+                .rename(columns={ks: ku}),
+                on=ku, how='inner')
+    _log(f'2022 UPI∩SDS 按{ku}匹配', len(m))
 
-    m['id'] = m['帐号'].astype(str)
+    m['id'] = m[ku].astype(str)
     m = _dedup(m, 'id', '_dur')
     _log('2022 去重', len(m))
 
@@ -210,11 +229,12 @@ def build_bdi(year, upi_key, cri_key):
     c = c.dropna(subset=['bdi_total'])
     _log(f'{year} BDI 计分可用', len(c))
 
-    m = u[['学号', '性别', '组织机构2', '_dur', 'sleep_item']].merge(
-        c[['学号', 'bdi_total', 'bdi_pure']], on='学号', how='inner')
-    _log(f'{year} UPI∩BDI 按学号匹配', len(m))
+    ku, kc = _key(u, 'bdi'), _key(c, 'bdi')
+    m = u[[ku, '性别', '组织机构2', '_dur', 'sleep_item']].merge(
+        c[[kc, 'bdi_total', 'bdi_pure']].rename(columns={kc: ku}), on=ku, how='inner')
+    _log(f'{year} UPI∩BDI 按{ku}匹配', len(m))
 
-    m['id'] = m['学号'].astype(str)
+    m['id'] = m[ku].astype(str)
     m = _dedup(m, 'id', '_dur')
     _log(f'{year} 去重', len(m))
 

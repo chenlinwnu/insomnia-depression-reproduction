@@ -14,10 +14,8 @@ from .ml import LABELS
 
 # 华文宋体（STSong）：衬线宋体观感，且西文为比例宽度。
 # 不用 SimSun 是因为它把半角逗号、句点排成整字宽，会出现「0. 094」「6, 604」的假空隙。
-# 后面的候选用于 macOS / Linux：没有中文字体时图内汉字会缺字，但脚本不会中断。
-rcParams['font.sans-serif'] = ['STSong', 'SimSun', 'Songti SC', 'Noto Serif CJK SC',
-                               'Source Han Serif SC', 'AR PL UMing CN', 'DejaVu Sans']
-rcParams['font.serif'] = ['Times New Roman', 'DejaVu Serif']
+rcParams['font.sans-serif'] = ['STSong', 'SimSun']
+rcParams['font.serif'] = ['Times New Roman']
 rcParams['axes.unicode_minus'] = False
 rcParams['mathtext.fontset'] = 'stix'
 rcParams['savefig.dpi'] = 600
@@ -110,45 +108,55 @@ def fig1():
 def fig2():
     cv = pd.read_parquet(os.path.join(CACHE, 'crossval.parquet'))
     cv['年度'] = cv['年度'].astype(str)
+    meta = pd.read_excel(os.path.join(TAB, '表5_跨量表验证.xlsx'),
+                         sheet_name='表5d_随机效应合并')
+    i2_same = float(meta.loc[0, 'I²%'])
+    i2_cross = float(meta.loc[1, 'I²%'])
+
     rows = []
     for lab in ['2020', '2021', '2023']:
         r = cv[(cv['年度'] == lab) & (cv['设计'] == 'SCL-90')].iloc[0]
-        rows.append((f'{lab}  SCL-90（同源，未控焦虑）', r, BLUE))
+        rows.append((f'{lab}  SCL-90（同源，未控焦虑）', r, BLUE, False))
         r = cv[(cv['年度'] == lab) & (cv['设计'] == 'SCL-90+焦虑')].iloc[0]
-        rows.append((f'{lab}  SCL-90（同源，控制焦虑）', r, GRAY))
+        rows.append((f'{lab}  SCL-90（同源，控制焦虑）', r, GRAY, False))
     r = cv[cv['设计'] == 'UPI→SDS'].iloc[0]
-    rows.append(('2022  UPI → SDS（跨源）', r, RED))
+    rows.append(('2022  UPI → SDS（跨源）', r, RED, False))
     for lab in ['2024', '2025', '2026']:
         r = cv[(cv['设计'] == 'UPI→BDI') & (cv['年度'] == lab)].iloc[0]
-        rows.append((f'{lab}  UPI → BDI（跨源）', r, RED))
+        rows.append((f'{lab}  UPI → BDI（跨源）', r, RED, False))
     r = cv[cv['年度'] == '2024-2026'].iloc[0]
-    rows.append(('2024—2026  UPI → BDI（合并）', r, RED))
+    rows.append(('2024—2026  UPI → BDI（合并估计）', r, RED, True))
 
-    fig, ax = plt.subplots(figsize=(5.3, 4.6))
-    fig.subplots_adjust(left=0.335, right=0.905, top=0.93, bottom=0.275)
+    fig, ax = plt.subplots(figsize=(5.6, 4.7))
+    fig.subplots_adjust(left=0.345, right=0.905, top=0.93, bottom=0.30)
     ys = np.arange(len(rows))[::-1]
-    for yy, (lab, r, c) in zip(ys, rows):
+    for yy, (lab, r, c, merged) in zip(ys, rows):
         b, lo, hi = r['β'], r['95%CI 下限'], r['95%CI 上限']
-        ax.plot([lo, hi], [yy, yy], color=c, lw=1.5, solid_capstyle='round')
-        ax.plot(b, yy, 'o', color=c, ms=4.2, mec='white', mew=0.7, zorder=3)
-        ax.text(hi + 0.008, yy, f'{b:.3f}', va='center', ha='left', fontsize=7.2, color='#333333')
+        ax.plot([lo, hi], [yy, yy], color=c, lw=1.5,
+                ls=(0, (2.2, 1.4)) if merged else '-', solid_capstyle='round')
+        ax.plot(b, yy, 'o', color=('white' if merged else c), ms=4.2,
+                mec=c, mew=0.9, zorder=3)
+        ax.text(hi + 0.008, yy, f'{b:.3f}', va='center', ha='left',
+                fontsize=7.2, color='#333333')
     ax.axvline(0, color='#999999', lw=0.7, ls=':')
     ax.set_yticks(ys)
-    ax.set_yticklabels([r[0] for r in rows], fontsize=8)
+    ax.set_yticklabels([r[0] for r in rows], fontsize=7.6)
     ax.set_xlabel('失眠 $\\rightarrow$ 抑郁的标准化回归系数 $\\beta$（95% $CI$）')
-    ax.set_xlim(-0.03, 0.62)
+    ax.set_xlim(-0.03, 0.65)
     ax.set_ylim(-0.85, len(rows) - 0.15)
     tr = ax.get_yaxis_transform()
-    ax.text(1.022, 7.5, '同源（SCL-90 → SCL-90）', fontsize=7.4, ha='center', va='center',
+    ax.text(1.015, 7.5, '同源（SCL-90 → SCL-90）', fontsize=7.4, ha='center', va='center',
             rotation=270, color=BLUE, transform=tr)
-    ax.text(1.022, 2.0, '跨源（UPI → SDS / BDI）', fontsize=7.4, ha='center', va='center',
+    ax.text(1.015, 2.0, '跨源（UPI → SDS / BDI）', fontsize=7.4, ha='center', va='center',
             rotation=270, color=RED, transform=tr)
     style_axis(ax)
     footnote(fig,
              '注：系数为标准化回归系数（控制性别与作答时长），误差线为 95% $CI$。跨源模型的抑郁结局已剔除\n'
-             '量表中的睡眠条目（SDS 第 4 题、BDI 第 16 题）。同源各年 $n$ = 6,604 / 7,398 / 7,490；\n'
+             f'量表中的睡眠条目（SDS 第 4 题、BDI 第 16 题）。按独立批次加权：同源 $\\beta$=0.474（$N$=21,492）、\n'
+             f'跨源 $\\beta$=0.320（$N$=33,198），差异 32.42%；空心标记为合并估计，不参与加权。\n'
+             f'随机效应合并的 $I^2$：同源 {i2_same:.1f}%、跨源 {i2_cross:.1f}%。同源各年 $n$ = 6,604 / 7,398 / 7,490；\n'
              '跨源各年 $n$ = 7,853 / 8,418 / 8,398 / 8,529。数据来源：某高校 2020—2026 年新生心理健康普查。',
-             y=0.008)
+             y=0.006)
     save(fig, '图2_跨量表系数森林图.png')
 
 
@@ -229,7 +237,7 @@ def fig4():
     ax.legend(loc='lower right', frameon=False, handlelength=1.8, borderaxespad=0.2)
     footnote(fig, '注：$\\Delta AUC$ = 0.001，DeLong $p$ = .021。2023 年新生 $n$ = 7,490，抑郁阳性 944 人（12.600%）。\n'
                   '数据来源：某高校 2023 年新生心理健康普查（SCL-90）。', y=0.012)
-    save(fig, '图4_ROC曲线.png')
+    save(fig, '图A_logisticROC_未入正文.png')
 
 
 # =====================================================================
@@ -265,7 +273,53 @@ def fig5():
     cb.outline.set_linewidth(0.6)
     footnote(fig, '注：XGBoost 模型，训练集为 2020—2021 年（$n$ = 11,902），SHAP 值在测试集 2023 年（$n$ = 7,490）上计算；\n'
                   '条目按平均绝对 SHAP 值自下而上递增排列。', y=0.012)
-    save(fig, '图5_SHAP蜂群图.png')
+    save(fig, '图4_SHAP蜂群图.png')
+
+
+# =====================================================================
+def fig5b():
+    """各层级模型在时间外部验证集上的 AUC（95% CI）。"""
+    import re as _re
+    d = pd.read_excel(os.path.join(TAB, '表6_机器学习模型性能.xlsx'),
+                      sheet_name='表6a_模型性能')
+    short = {
+        'M0 仅性别': 'M0  仅性别',
+        'M1 睡眠三题+性别': 'M1  睡眠三题',
+        'M5 行为清单（睡眠3+食欲2+精力1+性别）': 'M5  行为清单',
+        'M2 焦虑十题+性别': 'M2  焦虑十题',
+        'M3 焦虑+睡眠+性别': 'M3  焦虑+睡眠',
+        'M4 全条目（77题+性别，参照）': 'M4  全条目',
+    }
+    d['lab'] = d['模型'].map(short)
+    assert d['lab'].notna().all(), '模型标签未完全映射'
+    d = d.sort_values('特征数').reset_index(drop=True)
+    ci = d['95%CI'].str.extract(r'\[([\d.]+),\s*([\d.]+)\]').astype(float)
+
+    fig, ax = plt.subplots(figsize=(5.0, 3.4))
+    fig.subplots_adjust(left=0.275, right=0.925, top=0.965, bottom=0.335)
+    ys = np.arange(len(d))
+    for i, r in d.iterrows():
+        lo, hi = ci.loc[i, 0], ci.loc[i, 1]
+        ax.plot([lo, hi], [ys[i], ys[i]], color=LBLUE, lw=2.2, solid_capstyle='round', zorder=2)
+        ax.plot(r['AUC(测试)'], ys[i], 'o', color=BLUE, ms=4.6, zorder=3)
+        ax.text(hi + 0.008, ys[i], f'{r["AUC(测试)"]:.3f}', va='center', ha='left',
+                fontsize=7.4, color='#333333')
+    ax.axvline(0.5, color='#999999', lw=0.7, ls=':')
+    ax.text(0.504, -0.62, '随机水平', ha='left', va='center', fontsize=6.6, color='#777777')
+    ax.set_yticks(ys)
+    ax.set_yticklabels([f'{l}（{int(n)} 项）' for l, n in zip(d['lab'], d['特征数'])], fontsize=8)
+    ax.set_xlabel('测试集 $AUC$（95% $CI$）')
+    ax.set_xlim(0.44, 1.045)
+    ax.set_ylim(-0.85, len(d) - 0.25)
+    ax.set_xticks(np.arange(0.5, 1.01, 0.1))
+    style_axis(ax)
+    footnote(fig,
+             '注：误差线为 Bootstrap（500 次）95% $CI$，虚线为随机水平（$AUC$ = 0.500）。训练集为 2020—2021 年\n'
+             '新生（$n$ = 11,902），测试集为 2023 年新生（$n$ = 7,490，抑郁阳性 944 人，12.600%）。$\\mathit{M4}$ 为全\n'
+             '条目参照模型，其预测变量含与抑郁语义近似的条目，不构成可用工具。数据来源：某高校 2020—2023 年\n'
+             '新生心理健康普查（SCL-90）。',
+             y=0.008)
+    save(fig, '图5_各层级AUC.png')
 
 
 # =====================================================================
@@ -298,7 +352,7 @@ def fig6():
 
 
 def main():
-    fig1(); fig2(); fig3(); fig4(); fig5(); fig6()
+    fig1(); fig2(); fig3(); fig4(); fig5(); fig5b(); fig6()
 
 
 if __name__ == '__main__':

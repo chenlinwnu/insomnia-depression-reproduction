@@ -16,7 +16,7 @@ Insomnia as a Depression Signal: Cross-Instrument Validation and Machine-Learnin
 
 **重要：`data_synthetic/raw/` 中没有任何真实个体的作答记录。** 每一行都是按论文报告的边际分布与相关结构程序化生成的独立抽样，与真实被试不存在任何对应关系。原始数据受伦理审批与被试知情同意的限制，不能公开；本包用「同结构 + 同统计特征」的模拟数据替代，使分析代码可以**原样运行并复现论文的方向、量级与显著性**。
 
-> 用模拟数据跑出的具体小数不会与论文逐位相同（例如同源 r 可能在 .51–.54 之间，而论文为 .516/.528/.509）。这与模拟数据的性质有关，不是代码错误，详见第 6 节「已知限制」。
+> 用模拟数据跑出的具体小数不会与论文逐位相同（例如同源 r 可能在 .50–.53 之间，而论文为 .516/.528/.509）。这与模拟数据的性质有关，不是代码错误。详见 `docs/DATA_DICTIONARY.md` 第 1 节。
 
 ---
 
@@ -111,7 +111,8 @@ code/
 ## 5. 数据可得性与伦理
 
 - **原始数据不公开**。普查数据含姓名、学号、手机号等直接标识信息，且被试知情同意范围限于校内心理健康服务与经审批的研究使用。
-- **本包中的数据为模拟数据**，由 `code/simulate_data.py` 生成，不含任何真实个体信息；已刻意剔除姓名、手机号、身份证号、出生日期、家庭住址、真实学号、真实校名与院系名（统一写为「某大学」「文学院」等泛称）。
+- **本包中的数据为模拟数据**，由 `code/simulate_data.py` 生成，不含任何真实个体信息；已刻意剔除姓名、手机号、身份证号、出生日期、家庭住址、真实校名与院系名（统一写为「某大学」「文学院」等泛称）。
+- **不含学号、登录帐号与用户 ID**。所有记录只保留一列随机生成的 `受试编号`（`P` + 9 位大写十六进制，如 `PC18B504AA`），仅用于去重与两份量表之间的匹配，无法回溯到任何个人。该编号不带年份前缀、非纯数字，不会与真实学号在形态上混淆（V1 初版曾用 `2024xxxxxx` 式编号，已按数据银行审核意见全部替换，见 `docs/DATA_DICTIONARY.md` 第 2 节）。
 - **模拟数据的统计特征来自真实数据的汇总统计量**（条目均值、阳性率、相关系数等群体层面数字），未使用任何个体记录。
 - 研究经所在单位伦理审查批准，遵循《赫尔辛基宣言》。
 
@@ -120,11 +121,12 @@ code/
 ## 6. 已知限制
 
 1. **模拟数据不等于原始数据**。它复现的是边际分布与主要相关结构，条目间的精细协方差结构是近似的（因子模型拟合，非逐条目重构）。因此不能用于检验论文未报告的任何新假设。
-2. **部分数值会有系统性偏差**，已知三处：
-   - 控制焦虑后的失眠系数（表 5b）在模拟数据中衰减 80.6%–84.0%，论文为 79.1%–82.7%，方向与量级一致；
-   - 剂量反应的**重度组**（表 3）人数只有真实库的一半（约 66–111 人 vs 142–255 人），因其抑郁阳性率偏高（54.5%–82.0% vs 51.4%–59.6%）。原因是用高斯潜变量离散化难以同时复现真实李克特数据的「零膨胀 + 重尾」形态；无症状、轻度、中度三组的阳性率与论文相差均在 1.5 个百分点内；
-   - 「仅性别」参照模型（表 6 的 M0）AUC 稳定在 0.500，论文为 0.517。原因是模拟时性别与抑郁独立生成，而真实库中性别的效应极弱但非零。M0 仅作基线参照，不参与任何结论。
-   全条目参照模型（M4）AUC 为 0.960，论文为 0.979；层级排序（M1 < M5 < M2 < M4）完全一致。
+2. **部分数值会有系统性偏差**，已知四处：
+   - 控制焦虑后的失眠系数（表 5b）在模拟数据中衰减 80.3%–83.6%，论文为 79.1%–82.7%，方向与量级一致；
+   - 剂量反应的**重度组**（表 3）人数偏少（65–113 人 vs 142–255 人），因其抑郁阳性率偏高（58.5%–69.0% vs 51.4%–59.6%）。原因是用高斯潜变量离散化难以同时复现真实李克特数据的「零膨胀 + 重尾」形态；无症状、轻度、中度三组的阳性率与论文的差距明显更小；
+   - 「仅性别」参照模型（表 6 的 M0）AUC 稳定在 0.505 左右，论文为 0.517。原因是模拟时性别与抑郁独立生成，而真实库中性别的效应极弱但非零。M0 仅作基线参照，不参与任何结论。
+   全条目参照模型（M4）AUC 为 0.959，论文为 0.979；层级排序（M1 < M5 < M2 ≈ M3 < M4）完全一致。
+   - **ULMC 的潜相关在模拟数据中明显偏高**（0.885–0.913，论文为 0.581–0.612；CFI .996–.998、RMSEA .011–.013，论文为 .928–.958、.054–.065）。原因是模拟器为保证条目级相关达到实测水平，让睡眠条目与抑郁共享了较强的一般因子。因此**表 10c 在模拟数据上只用于验证代码可运行，不能用它复核论文的 ULMC 数值**；论文中的 ULMC 结论以真实数据为准。
 3. **重跑结果存在随机波动**。XGBoost 与 SHAP 依赖随机种子，`ml.py` 已固定 `random_state`；但不同机器/版本仍可能有小数点后第三位的差异。
 4. **依赖版本敏感**。`requirements.txt` 记录的是开发环境版本，scikit-learn 与 xgboost 的跨大版本行为可能变化。
 
@@ -158,4 +160,4 @@ cd code && python -m src.run_all
 
 Outputs land in `output/tables/` (14 workbooks) and `output/figures/` (6 PNGs at 600 dpi). A 10% subsample runs in about 40 seconds via `python simulate_data.py --scale 0.1`.
 
-Because the data are synthetic, exact decimals will differ from the published values while directions, magnitudes, and significance patterns are reproduced. Column names and coding follow the original survey exports verbatim; see `code/src/config.py` for the item-to-construct mapping.
+Because the data are synthetic, exact decimals will differ from the published values while directions, magnitudes, and significance patterns are reproduced. See `docs/DATA_DICTIONARY.md` for the full data dictionary and the list of deliberately omitted identifier fields.

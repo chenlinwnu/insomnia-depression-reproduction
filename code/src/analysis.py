@@ -208,7 +208,8 @@ def roc_models(scl):
         p1, p2 = m1.predict(X1), m2.predict(X2)
         ytrue = d['dep_pos'].values
         a1, a2 = roc_auc_score(ytrue, p1), roc_auc_score(ytrue, p2)
-        ci1, ci2 = boot_auc_ci(ytrue, p1), boot_auc_ci(ytrue, p2)
+        ci1 = boot_auc_ci(ytrue, p1, seed=20261201 + int(y))
+        ci2 = boot_auc_ci(ytrue, p2, seed=20261202 + int(y))
         diff, z, p = delong_test(ytrue, p2, p1)   # 加入失眠 - 未加入
         out.append({'年度': int(y), 'n': len(d), '阳性 n': int(ytrue.sum()),
                     'AUC 焦虑+控制': round(a1, 3), '95%CI': f'[{ci1[0]:.3f}, {ci1[1]:.3f}]',
@@ -218,11 +219,14 @@ def roc_models(scl):
     return pd.DataFrame(out), curves
 
 
-def boot_auc_ci(y, p, B=500):
+def boot_auc_ci(y, p, B=500, seed=None):
+    """Bootstrap AUC 置信区间。给定 seed 时使用独立随机流，
+    保证结果不受此前调用次数影响（可复现）。"""
+    rng = RNG if seed is None else np.random.default_rng(seed)
     idx = np.arange(len(y))
     vals = []
     for _ in range(B):
-        b = RNG.choice(idx, len(idx), replace=True)
+        b = rng.choice(idx, len(idx), replace=True)
         if y[b].sum() in (0, len(b)):
             continue
         vals.append(roc_auc_score(y[b], p[b]))
