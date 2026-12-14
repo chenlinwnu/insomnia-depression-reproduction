@@ -112,6 +112,8 @@ def fig2():
                          sheet_name='表5d_随机效应合并')
     i2_same = float(meta.loc[0, 'I²%'])
     i2_cross = float(meta.loc[1, 'I²%'])
+    # DL 法在 Q < df 时 I² 的原始估计为负，按惯例截尾为 0：不得写成 0.0%（会读作精确测得的零）
+    i2_same_s = '0（截尾）' if i2_same <= 0 else f'{i2_same:.1f}%'
 
     rows = []
     for lab in ['2020', '2021', '2023']:
@@ -164,7 +166,7 @@ def fig2():
              '注：系数为标准化回归系数（控制性别与作答时长），误差线为 95% $CI$。跨源模型的抑郁结局已剔除\n'
              f'量表中的睡眠条目（SDS 第 4 题、BDI 第 16 题）。按独立批次加权：同源 $\\beta$={b_same:.3f}（$N$={n_same:,}）、\n'
              f'跨源 $\\beta$={b_cross:.3f}（$N$={n_cross:,}），差异 {shrink:.2f}%；空心标记为合并估计，不参与加权。\n'
-             f'随机效应合并的 $I^2$：同源 {i2_same:.1f}%、跨源 {i2_cross:.1f}%。同源各年 $n$ = {fmt_n(n_s)}；\n'
+             f'随机效应合并的 $I^2$：同源 {i2_same_s}、跨源 {i2_cross:.1f}%。同源各年 $n$ = {fmt_n(n_s)}；\n'
              f'跨源各年 $n$ = {fmt_n(n_c)}。数据来源：某高校 2020—2026 年新生心理健康普查。',
              y=0.006)
     save(fig, '图2_跨量表系数森林图.png')
