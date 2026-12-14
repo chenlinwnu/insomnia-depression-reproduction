@@ -149,13 +149,23 @@ def fig2():
             rotation=270, color=BLUE, transform=tr)
     ax.text(1.015, 2.0, '跨源（UPI → SDS / BDI）', fontsize=7.4, ha='center', va='center',
             rotation=270, color=RED, transform=tr)
+    cmp = pd.read_excel(os.path.join(TAB, '表5_跨量表验证.xlsx'),
+                        sheet_name='表5c_同源与跨源对比')
+    b_same, n_same = float(cmp.loc[0, '加权 β']), int(cmp.loc[0, 'n'])
+    b_cross, n_cross = float(cmp.loc[1, '加权 β']), int(cmp.loc[1, 'n'])
+    shrink = float(cmp.loc[1, '收缩%'])
+    n_s = [int(v) for v in cv[cv['设计'] == 'SCL-90'].sort_values('年度')['n']]
+    n_c = [int(v) for v in cv[cv['设计'].isin(['UPI→SDS', 'UPI→BDI'])
+                              & (cv['年度'] != '2024-2026')].sort_values('年度')['n']]
+    fmt_n = lambda xs: ' / '.join(f'{v:,}' for v in xs)   # noqa: E731
+
     style_axis(ax)
     footnote(fig,
              '注：系数为标准化回归系数（控制性别与作答时长），误差线为 95% $CI$。跨源模型的抑郁结局已剔除\n'
-             f'量表中的睡眠条目（SDS 第 4 题、BDI 第 16 题）。按独立批次加权：同源 $\\beta$=0.474（$N$=21,492）、\n'
-             f'跨源 $\\beta$=0.320（$N$=33,198），差异 32.42%；空心标记为合并估计，不参与加权。\n'
-             f'随机效应合并的 $I^2$：同源 {i2_same:.1f}%、跨源 {i2_cross:.1f}%。同源各年 $n$ = 6,604 / 7,398 / 7,490；\n'
-             '跨源各年 $n$ = 7,853 / 8,418 / 8,398 / 8,529。数据来源：某高校 2020—2026 年新生心理健康普查。',
+             f'量表中的睡眠条目（SDS 第 4 题、BDI 第 16 题）。按独立批次加权：同源 $\\beta$={b_same:.3f}（$N$={n_same:,}）、\n'
+             f'跨源 $\\beta$={b_cross:.3f}（$N$={n_cross:,}），差异 {shrink:.2f}%；空心标记为合并估计，不参与加权。\n'
+             f'随机效应合并的 $I^2$：同源 {i2_same:.1f}%、跨源 {i2_cross:.1f}%。同源各年 $n$ = {fmt_n(n_s)}；\n'
+             f'跨源各年 $n$ = {fmt_n(n_c)}。数据来源：某高校 2020—2026 年新生心理健康普查。',
              y=0.006)
     save(fig, '图2_跨量表系数森林图.png')
 
